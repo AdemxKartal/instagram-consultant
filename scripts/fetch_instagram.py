@@ -266,13 +266,16 @@ def resolve_user():
     user_id = os.environ.get("IG_USER_ID")
     if not user_id and HOST == "graph.facebook.com":
         # me/accounts: Seiten eines Nutzers; me/assigned_pages: Seiten eines Systemnutzers.
-        accounts = []
+        accounts, last_error = [], None
         for edge in ("me/accounts", "me/assigned_pages"):
             try:
                 pages = paginate(edge, {"fields": "name,instagram_business_account{id,username}"})
-            except ApiError:
+            except ApiError as exc:
+                last_error = exc
                 continue
             accounts += [p["instagram_business_account"] for p in pages if p.get("instagram_business_account")]
+        if not accounts and last_error and last_error.code in (190, 200):
+            raise last_error    # Token ungültig oder Zugriff gesperrt: echten Fehler melden
         if not accounts:
             raise ApiError(None, "Über graph.facebook.com ist kein Instagram-Konto erreichbar: "
                                  "weder /me/accounts noch /me/assigned_pages liefern eine Seite mit "
